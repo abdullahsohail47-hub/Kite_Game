@@ -36,7 +36,7 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q 'android:screenOrientation' "$MANIFEST"; then
-            sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/' "$MANIFEST"
+            sed -i '/dependencies {/a \    implementation "com.tradplusad:tradplus:16.15.10.1"\n    implementation "com.google.code.gson:gson:2.9.0"' "$GRADLE"
           fi
 
       - name: Apply Custom App Icon
