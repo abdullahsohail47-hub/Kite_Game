@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Basant Kite Festival</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="stylesheet" href="./css/style.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- 3D Rooftop & Sky Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 2D First-Person Cartoon Hands Overlay -->
+    <canvas id="hands-canvas"></canvas>
+
+    <!-- HUD Overlay -->
+    <div id="hud">
+        <div class="hud-top-left">
+            <button id="zoom-btn" class="hud-pill-btn">ZOOM</button>
+            <span id="level-badge" class="hud-badge">LVL 1</span>
+            <span id="lives-count" class="hud-lives">🪁🪁🪁</span>
+        </div>
+
+        <div class="hud-top-right">
+            <button id="mute-btn" class="hud-icon-btn" title="Sound">🔊</button>
+            <button id="back-btn" class="hud-icon-btn" title="Menu">↩</button>
+            <div class="crop-score-card">
+                <div class="crop-num" id="crop-count">0</div>
+                <div class="crop-label">CROP</div>
+                <div class="target-label" id="target-count">TARGET 5</div>
+            </div>
+        </div>
+
+        <!-- Pecha Tension Bar -->
+        <div id="pecha-bar-wrap" class="hidden">
+            <div class="pecha-title">⚡ PECHA! PULL TO CUT ⚡</div>
+            <div class="pecha-track">
+                <div id="pecha-bar-fill"></div>
+            </div>
+        </div>
+
+        <!-- Bo Kata Celebration Banner -->
+        <div id="bo-kata-banner" class="hidden">BO KATA! ✂️🪁</div>
+    </div>
+
+    <!-- How To Play / Start Modal (matches video layout) -->
+    <div id="howto-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <h1 class="modal-title">HOW TO PLAY</h1>
+            <div class="howto-grid">
+                <div class="howto-item">
+                    <div class="howto-icon">⬇️</div>
+                    <div class="howto-name">Pull Line</div>
+                    <div class="howto-sub">Swipe Down / S</div>
+                </div>
+                <div class="howto-item">
+                    <div class="howto-icon">👆</div>
+                    <div class="howto-name">Move</div>
+                    <div class="howto-sub">Drag Screen / A-D</div>
+                </div>
+                <div class="howto-item">
+                    <div class="howto-icon">⬆️</div>
+                    <div class="howto-name">Send Line</div>
+                    <div class="howto-sub">Swipe Up / W</div>
+                </div>
+            </div>
+
+            <div class="skin-row">
+                <span class="skin-label">Choose Patang:</span>
+                <div id="skin-picker" class="skin-picker"></div>
+            </div>
+
+            <button id="howto-ok-btn" class="ok-btn">OK</button>
+        </div>
+    </div>
+
+    <!-- Level Complete / Game Over Modal -->
+    <div id="result-modal" class="modal-backdrop hidden">
+        <div class="modal-card result-card">
+            <h1 id="result-title" class="modal-title">BASANT CHAMPION!</h1>
+            <p id="result-desc" class="result-desc"></p>
+            <button id="result-btn" class="ok-btn">NEXT LEVEL</button>
+        </div>
+    </div>
+
+    <script type="module" src="./js/game.js"></script>
+</body>
+</html>

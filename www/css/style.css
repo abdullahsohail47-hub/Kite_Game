@@ -1,0 +1,325 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1a1a2e;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    touch-action: none;
+}
+
+#game-canvas, #hands-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+#game-canvas {
+    z-index: 1;
+}
+
+#hands-canvas {
+    z-index: 2;
+    cursor: grab;
+}
+
+#hands-canvas:active {
+    cursor: grabbing;
+}
+
+#hud {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.hud-top-left {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+.hud-top-right {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+.hud-pill-btn {
+    background: rgba(30, 34, 42, 0.78);
+    color: #fff;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.hud-pill-btn.active {
+    background: #b7e832;
+    color: #1a1a1a;
+    border-color: #1a1a1a;
+}
+
+.hud-badge {
+    background: rgba(0, 0, 0, 0.6);
+    color: #ffd166;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-weight: 800;
+    font-size: 13px;
+}
+
+.hud-lives {
+    font-size: 18px;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+.hud-icon-btn {
+    background: rgba(30, 34, 42, 0.78);
+    color: #fff;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.crop-score-card {
+    background: linear-gradient(160deg, #b91c1c, #7f1d1d);
+    border: 2px solid #222;
+    border-radius: 10px;
+    padding: 6px 14px;
+    text-align: center;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    min-width: 96px;
+}
+
+.crop-num {
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.crop-label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-top: 2px;
+}
+
+.target-label {
+    background: #18181b;
+    color: #b7e832;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 4px;
+}
+
+#pecha-bar-wrap {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(320px, 75vw);
+    background: rgba(20, 20, 24, 0.85);
+    border: 2px solid #ffd166;
+    border-radius: 12px;
+    padding: 8px 12px;
+    text-align: center;
+}
+
+.pecha-title {
+    color: #ffd166;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.8px;
+    margin-bottom: 5px;
+}
+
+.pecha-track {
+    width: 100%;
+    height: 12px;
+    background: #ef4444;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+#pecha-bar-fill {
+    width: 50%;
+    height: 100%;
+    background: #b7e832;
+    transition: width 0.08s linear;
+}
+
+#bo-kata-banner {
+    position: absolute;
+    top: 28%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(32px, 6vw, 56px);
+    font-weight: 900;
+    color: #b7e832;
+    text-shadow: 0 4px 0 #111, 0 8px 20px rgba(0, 0, 0, 0.6);
+    letter-spacing: 2px;
+}
+
+#bo-kata-banner.pop {
+    animation: popScale 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes popScale {
+    0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(12, 14, 18, 0.72);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.modal-card {
+    background: #2b2f36;
+    border: 3px solid #404650;
+    border-radius: 20px;
+    padding: 22px 26px;
+    width: min(560px, 94vw);
+    color: #fff;
+    text-align: center;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.modal-title {
+    color: #b7e832;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    margin-bottom: 16px;
+}
+
+.howto-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.howto-item {
+    background: #363b44;
+    border-radius: 12px;
+    padding: 14px 8px;
+}
+
+.howto-icon {
+    font-size: 30px;
+    margin-bottom: 6px;
+}
+
+.howto-name {
+    font-weight: 800;
+    font-size: 15px;
+}
+
+.howto-sub {
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-top: 3px;
+}
+
+.skin-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.skin-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+}
+
+.skin-picker {
+    display: flex;
+    gap: 8px;
+}
+
+.skin-chip {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.skin-chip.active {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 3px #b7e832;
+}
+
+.ok-btn {
+    width: 100%;
+    background: #b7e832;
+    color: #1a1a1a;
+    border: none;
+    border-radius: 12px;
+    padding: 13px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #7ca318;
+}
+
+.ok-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #7ca318;
+}
+
+.result-desc {
+    font-size: 16px;
+    color: #e2e8f0;
+    margin-bottom: 18px;
+}
+
+.hidden {
+    display: none !important;
+}
