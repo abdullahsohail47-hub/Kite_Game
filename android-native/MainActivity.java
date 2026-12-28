@@ -113,15 +113,15 @@ public class MainActivity extends BridgeActivity {
         tpInterstitial = new TPInterstitial(this, interId);
         tpInterstitial.setAdListener(new InterstitialAdListener() {
             @Override public void onAdLoaded(TPAdInfo info) {}
-            @Override public void onAdClicked(TPAdInfo info) {}
-            @Override public void onAdImpression(TPAdInfo info) {}
             @Override public void onAdFailed(TPAdError err) {}
+            @Override public void onAdImpression(TPAdInfo info) {}
+            @Override public void onAdClicked(TPAdInfo info) {}
             @Override public void onAdClosed(TPAdInfo info) {
                 tpInterstitial.loadAd();
             }
+            @Override public void onAdVideoError(TPAdInfo info, TPAdError err) {}
             @Override public void onAdVideoStart(TPAdInfo info) {}
             @Override public void onAdVideoEnd(TPAdInfo info) {}
-            @Override public void onAdShowFailed(TPAdInfo info, TPAdError err) {}
         });
         tpInterstitial.loadAd();
     }
@@ -130,8 +130,12 @@ public class MainActivity extends BridgeActivity {
         tpReward = new TPReward(this, rewardedId);
         tpReward.setAdListener(new RewardAdListener() {
             @Override public void onAdLoaded(TPAdInfo info) {}
-            @Override public void onAdImpression(TPAdInfo info) {}
             @Override public void onAdClicked(TPAdInfo info) {}
+            @Override public void onAdImpression(TPAdInfo info) {}
+            @Override public void onAdFailed(TPAdError err) {}
+            @Override public void onAdClosed(TPAdInfo info) {
+                tpReward.loadAd();
+            }
             @Override public void onAdReward(TPAdInfo info) {
                 runOnUiThread(() -> {
                     if (getBridge() != null && getBridge().getWebView() != null) {
@@ -141,10 +145,9 @@ public class MainActivity extends BridgeActivity {
                     }
                 });
             }
+            @Override public void onAdVideoStart(TPAdInfo info) {}
+            @Override public void onAdVideoEnd(TPAdInfo info) {}
             @Override public void onAdVideoError(TPAdInfo info, TPAdError err) {}
-            @Override public void onAdClosed(TPAdInfo info) {
-                tpReward.loadAd();
-            }
         });
         tpReward.loadAd();
     }
