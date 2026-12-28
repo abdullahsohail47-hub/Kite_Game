@@ -39,6 +39,31 @@ jobs:
             sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/' "$MANIFEST"
           fi
 
+      - name: Apply Custom App Icon
+        run: |
+          ICON="www/assets/app_icon.png"
+          if [ -f "$ICON" ]; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            for dir in android/app/src/main/res/mipmap-*; do
+              cp "$ICON" "$dir/ic_launcher.png"
+              cp "$ICON" "$dir/ic_launcher_round.png"
+            done
+          fi
+
+      - name: Integrate TradPlus Ads SDK & MainActivity
+        run: |
+          if [ -f "android-native/MainActivity.java" ]; then
+            cp "android-native/MainActivity.java" "android/app/src/main/java/com/kite/game/basant/wali/game/festival/MainActivity.java"
+          fi
+          GRADLE="android/app/build.gradle"
+          if ! grep -q 'com.tradplusad:tradplus' "$GRADLE"; then
+            sed -i '/dependencies {/a \    implementation "com.tradplusad:tradplus:16.14.0.2"\n    implementation "com.google.code.gson:gson:2.9.0"\n    implementation "com.tradplusad:tp_exchange:16.14.0.2"' "$GRADLE"
+          fi
+          PROGUARD="android/app/proguard-rules.pro"
+          if [ -f "$PROGUARD" ] && ! grep -q 'com.tradplus' "$PROGUARD"; then
+            printf "\n-keep public class com.tradplus.** { *; }\n-keep class com.tradplus.ads.** { *; }\n" >> "$PROGUARD"
+          fi
+
       - name: Build Debug APK
         run: |
           cd android
