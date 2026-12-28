@@ -93,10 +93,7 @@ public class MainActivity extends BridgeActivity {
         int margin = dpToPx(4);
 
         bannerLeft = new TPBanner(this);
-        bannerLeft.setAdListener(new BannerAdListener() {
-            @Override public void onAdLoaded(TPAdInfo info) {}
-            @Override public void onAdFailed(TPAdError err) {}
-        });
+        bannerLeft.setAdListener(new BannerAdListener() {});
         FrameLayout.LayoutParams lpLeft = new FrameLayout.LayoutParams(w, h);
         lpLeft.gravity = Gravity.TOP | Gravity.START;
         lpLeft.setMargins(margin, margin, 0, 0);
@@ -104,10 +101,7 @@ public class MainActivity extends BridgeActivity {
         bannerLeft.loadAd(bannerId);
 
         bannerRight = new TPBanner(this);
-        bannerRight.setAdListener(new BannerAdListener() {
-            @Override public void onAdLoaded(TPAdInfo info) {}
-            @Override public void onAdFailed(TPAdError err) {}
-        });
+        bannerRight.setAdListener(new BannerAdListener() {});
         FrameLayout.LayoutParams lpRight = new FrameLayout.LayoutParams(w, h);
         lpRight.gravity = Gravity.TOP | Gravity.END;
         lpRight.setMargins(0, margin, margin, 0);
@@ -118,9 +112,16 @@ public class MainActivity extends BridgeActivity {
     private void setupInterstitial(String interId) {
         tpInterstitial = new TPInterstitial(this, interId);
         tpInterstitial.setAdListener(new InterstitialAdListener() {
+            @Override public void onAdLoaded(TPAdInfo info) {}
+            @Override public void onAdClicked(TPAdInfo info) {}
+            @Override public void onAdImpression(TPAdInfo info) {}
+            @Override public void onAdFailed(TPAdError err) {}
             @Override public void onAdClosed(TPAdInfo info) {
                 tpInterstitial.loadAd();
             }
+            @Override public void onAdVideoStart(TPAdInfo info) {}
+            @Override public void onAdVideoEnd(TPAdInfo info) {}
+            @Override public void onAdShowFailed(TPAdInfo info, TPAdError err) {}
         });
         tpInterstitial.loadAd();
     }
@@ -128,6 +129,9 @@ public class MainActivity extends BridgeActivity {
     private void setupRewarded(String rewardedId) {
         tpReward = new TPReward(this, rewardedId);
         tpReward.setAdListener(new RewardAdListener() {
+            @Override public void onAdLoaded(TPAdInfo info) {}
+            @Override public void onAdImpression(TPAdInfo info) {}
+            @Override public void onAdClicked(TPAdInfo info) {}
             @Override public void onAdReward(TPAdInfo info) {
                 runOnUiThread(() -> {
                     if (getBridge() != null && getBridge().getWebView() != null) {
@@ -137,6 +141,7 @@ public class MainActivity extends BridgeActivity {
                     }
                 });
             }
+            @Override public void onAdVideoError(TPAdInfo info, TPAdError err) {}
             @Override public void onAdClosed(TPAdInfo info) {
                 tpReward.loadAd();
             }
@@ -152,19 +157,14 @@ public class MainActivity extends BridgeActivity {
         ));
         tpSplash = new TPSplash(this, appOpenId);
         tpSplash.setAdListener(new SplashAdListener() {
-            @Override public void onAdLoaded(TPAdInfo info) {
-                if (tpSplash.isReady()) {
-                    tpSplash.showAd(splashContainer);
-                }
-            }
-            @Override public void onAdFailed(TPAdError err) {
+            @Override public void onAdLoadFailed(TPAdError err) {
                 removeSplashContainer();
             }
             @Override public void onAdClosed(TPAdInfo info) {
                 removeSplashContainer();
             }
         });
-        tpSplash.loadAd(null);
+        tpSplash.loadAd(splashContainer);
     }
 
     private void removeSplashContainer() {
