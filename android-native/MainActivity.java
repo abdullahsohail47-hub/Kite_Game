@@ -67,7 +67,7 @@ public class MainActivity extends BridgeActivity {
         public void showInterstitial() {
             runOnUiThread(() -> {
                 if (tpInterstitial != null && tpInterstitial.isReady()) {
-                    tpInterstitial.showAd(MainActivity.this);
+                    tpInterstitial.showAd(MainActivity.this, "");
                 } else if (tpInterstitial != null) {
                     tpInterstitial.loadAd();
                 }
@@ -78,7 +78,7 @@ public class MainActivity extends BridgeActivity {
         public void showRewarded() {
             runOnUiThread(() -> {
                 if (tpReward != null && tpReward.isReady()) {
-                    tpReward.showAd(MainActivity.this);
+                    tpReward.showAd(MainActivity.this, "");
                 } else if (tpReward != null) {
                     tpReward.loadAd();
                 }
