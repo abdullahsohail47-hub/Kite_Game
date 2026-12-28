@@ -79,6 +79,13 @@ class BasantGame {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.env = createEnvironment(this.scene);
+
+        // Glowing 3D Pecha Spark at rope-crossing point
+        const sparkGeo = new THREE.SphereGeometry(0.42, 8, 8);
+        const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+        this.pechaSpark = new THREE.Mesh(sparkGeo, sparkMat);
+        this.pechaSpark.visible = false;
+        this.scene.add(this.pechaSpark);
     }
 
     _initUI() {
@@ -134,7 +141,13 @@ class BasantGame {
 
     _initControls() {
         // Keyboard controls (PC)
-        window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
+        window.addEventListener('keydown', (e) => {
+            if (!this.keys[e.code] && e.code === 'Space' && this.isPlaying && this.playerKite) {
+                this.playerKite.triggerTapMove();
+                this.handsOverlay.triggerTap();
+            }
+            this.keys[e.code] = true;
+        });
         window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
         // Touch / Mouse controls on canvas
@@ -147,6 +160,11 @@ class BasantGame {
             this.pointer.startY = y;
             this.pointer.lastX = x;
             this.pointer.lastY = y;
+
+            if (this.isPlaying && this.playerKite) {
+                this.playerKite.triggerTapMove();
+                this.handsOverlay.triggerTap();
+            }
         };
 
         const onMove = (x, y) => {
@@ -269,56 +287,62 @@ class BasantGame {
         }
     }
 
+    _getRopeContact(playerPts, ai) {
+        let minDist = Infinity;
+        let contactPoint = null;
+        const aiPts = ai.stringPoints;
+
+        // Check player's rope against AI's rope AND AI's kite body
+        for (let i = 2; i < playerPts.length; i++) {
+            const p = playerPts[i];
+
+            const kiteBodyDist = p.distanceTo(ai.pos);
+            if (kiteBodyDist < minDist) {
+                minDist = kiteBodyDist;
+                contactPoint = p;
+            }
+
+            for (let j = 2; j < aiPts.length; j++) {
+                const q = aiPts[j];
+                const d = p.distanceTo(q);
+                if (d < minDist) {
+                    minDist = d;
+                    contactPoint = p;
+                }
+            }
+        }
+        return { minDist, contactPoint };
+    }
+
     _checkPecha(dt) {
         if (!this.playerKite || this.playerKite.state === 'cut') {
             this.pechaBarWrap.classList.add('hidden');
+            this.pechaSpark.visible = false;
             return;
         }
 
-        // Find closest flying AI kite in 3D airspace
-        let closest = null;
-        let minDist = Infinity;
+        // Instant cut when player's rope touches another kite or its rope
+        const cutRadius = 3.2;
         for (const ai of this.aiKites) {
             if (ai.state === 'cut') continue;
-            const d = this.playerKite.pos.distanceTo(ai.pos);
-            if (d < minDist) {
-                minDist = d;
-                closest = ai;
-            }
-        }
+            const ropeHit = this._getRopeContact(this.playerKite.stringPoints, ai);
+            const kiteDist = this.playerKite.pos.distanceTo(ai.pos);
+            const effectiveDist = Math.min(ropeHit.minDist, kiteDist);
 
-        const pechaRadius = 6.2;
-        if (closest && minDist < pechaRadius) {
-            if (!this.activePecha || this.activePecha.aiKite !== closest) {
-                this.activePecha = { aiKite: closest, progress: 0.5, sparkTimer: 0 };
-            }
+            if (effectiveDist < cutRadius) {
+                if (ropeHit.contactPoint) {
+                    this.pechaSpark.visible = true;
+                    this.pechaSpark.position.copy(ropeHit.contactPoint);
+                    setTimeout(() => { this.pechaSpark.visible = false; }, 350);
+                }
 
-            // Tug-of-war: pulling (kheench) or sharp lateral steer gives cutting power
-            const playerPower = 0.5 + this.input.pull * 0.95 + Math.abs(this.input.steerX) * 0.35 - this.input.send * 0.25;
-            const aiPower = 0.55 + closest.aiAggro * 0.45;
-            const delta = (playerPower - aiPower) * dt * 1.15;
-
-            this.activePecha.progress = THREE.MathUtils.clamp(this.activePecha.progress + delta, 0, 1);
-            this.activePecha.sparkTimer -= dt;
-            if (this.activePecha.sparkTimer <= 0) {
-                this.sound.playPechaSpark();
-                this.activePecha.sparkTimer = 0.14;
-            }
-
-            this.pechaBarWrap.classList.remove('hidden');
-            this.pechaBarFill.style.width = `${Math.round(this.activePecha.progress * 100)}%`;
-
-            if (this.activePecha.progress >= 1.0) {
-                // Player cuts AI kite!
-                closest.cut();
+                ai.cut();
                 this.crops += 1;
                 this.sound.playCutSuccess();
                 this._showBoKata();
                 this._updateHUD();
-                this.activePecha = null;
                 this.pechaBarWrap.classList.add('hidden');
 
-                // Check level win
                 if (this.crops >= LEVELS[this.currentLevelIdx].target) {
                     this.isPlaying = false;
                     this.resultTitle.textContent = 'BASANT CHAMPION!';
@@ -326,40 +350,14 @@ class BasantGame {
                     this.resultBtn.textContent = 'NEXT LEVEL';
                     this.resultModal.classList.remove('hidden');
                 } else {
-                    // Respawn a new AI kite after a moment
                     setTimeout(() => {
                         if (this.isPlaying) {
                             this._spawnAIKite(LEVELS[this.currentLevelIdx].aiAggro);
                         }
-                    }, 1800);
+                    }, 1500);
                 }
-            } else if (this.activePecha.progress <= 0.0) {
-                // AI cuts Player kite!
-                this.playerKite.cut();
-                this.lives -= 1;
-                this.sound.playPlayerCut();
-                this._updateHUD();
-                this.activePecha = null;
-                this.pechaBarWrap.classList.add('hidden');
-
-                if (this.lives <= 0) {
-                    this.isPlaying = false;
-                    this.resultTitle.textContent = 'DOR KAT GAYI!';
-                    this.resultDesc.textContent = `You cut ${this.crops} kites before running out of kites.`;
-                    this.resultBtn.textContent = 'TRY AGAIN';
-                    this.resultModal.classList.remove('hidden');
-                } else {
-                    setTimeout(() => {
-                        if (this.isPlaying) {
-                            this.playerKite.dispose();
-                            this.playerKite = new KiteEntity(this.scene, KITE_SKINS[this.selectedSkinIdx], true);
-                        }
-                    }, 1400);
-                }
+                break;
             }
-        } else {
-            this.activePecha = null;
-            this.pechaBarWrap.classList.add('hidden');
         }
     }
 
