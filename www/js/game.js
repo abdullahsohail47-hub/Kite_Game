@@ -8,6 +8,7 @@ import { createEnvironment } from './environment.js';
 import { KiteEntity, KITE_SKINS } from './kite.js';
 import { HandsOverlay } from './hands.js';
 import { SoundManager } from './audio.js';
+import { adsManager } from './ads.js';
 
 const LEVELS = [
     { level: 1, name: 'EASY', target: 5, aiCount: 4, aiAggro: 0.42, bonus: 100 },
@@ -74,6 +75,8 @@ class BasantGame {
         this._initThree();
         this._initUI();
         this._initControls();
+        this._initIdleRewardTimer();
+        adsManager.init();
         this._resize();
         window.addEventListener('resize', () => this._resize());
 
@@ -100,6 +103,36 @@ class BasantGame {
         this.pechaSpark = new THREE.Mesh(sparkGeo, sparkMat);
         this.pechaSpark.visible = false;
         this.scene.add(this.pechaSpark);
+    }
+
+    _initIdleRewardTimer() {
+        this.lastActivity = Date.now();
+        const resetIdle = () => { this.lastActivity = Date.now(); };
+        ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click'].forEach(evt => {
+            window.addEventListener(evt, resetIdle, { passive: true });
+        });
+
+        setInterval(() => {
+            if (this.sound.inBackground || document.hidden) {
+                this.lastActivity = Date.now();
+                return;
+            }
+            if (Date.now() - this.lastActivity >= 60000) {
+                this.lastActivity = Date.now();
+                adsManager.showRewarded(() => {
+                    this._addCoins(50);
+                    this._showRewardToast('+50 Coins Added! 🪙');
+                });
+            }
+        }, 1000);
+    }
+
+    _showRewardToast(msg) {
+        const toast = document.getElementById('reward-toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2600);
     }
 
     _addCoins(amount) {
@@ -379,6 +412,9 @@ class BasantGame {
         this.statCoinsEl.textContent = `+${this.sessionCoins} 🪙`;
         this.resultBtn.textContent = isWin ? 'NEXT MODE ▶' : 'TRY AGAIN ↻';
         this.resultModal.classList.remove('hidden');
+        if (isWin) {
+            adsManager.showInterstitial();
+        }
     }
 
     _resize() {

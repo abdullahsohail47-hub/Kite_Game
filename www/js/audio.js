@@ -2,14 +2,52 @@
  * audio.js
  * Zero-dependency Web Audio API synthesizer for Basant wind,
  * string pull/send zip, pecha sparks, and "Bo Kata!" victory chime.
+ * Automatically silences when app goes to background.
  */
 
 export class SoundManager {
     constructor() {
         this.ctx = null;
         this.muted = false;
+        this.inBackground = false;
         this.windGain = null;
         this.initialized = false;
+        this._bindLifecycle();
+    }
+
+    _bindLifecycle() {
+        const onBg = () => this.setBackgrounded(true);
+        const onFg = () => this.setBackgrounded(false);
+
+        document.addEventListener('visibilitychange', () => {
+            this.setBackgrounded(document.hidden);
+        });
+        window.addEventListener('blur', onBg);
+        window.addEventListener('focus', onFg);
+        window.addEventListener('pagehide', onBg);
+        window.addEventListener('pageshow', onFg);
+        document.addEventListener('pause', onBg);
+        document.addEventListener('resume', onFg);
+    }
+
+    setBackgrounded(isBg) {
+        this.inBackground = isBg;
+        if (!this.ctx) return;
+        if (isBg) {
+            if (this.windGain) {
+                this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+            }
+            if (this.ctx.state === 'running') {
+                this.ctx.suspend();
+            }
+        } else if (!this.muted) {
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            if (this.windGain) {
+                this.windGain.gain.setTargetAtTime(0.045, this.ctx.currentTime, 0.1);
+            }
+        }
     }
 
     init() {
@@ -22,7 +60,7 @@ export class SoundManager {
     }
 
     resume() {
-        if (this.ctx && this.ctx.state === 'suspended') {
+        if (this.ctx && !this.muted && !this.inBackground && this.ctx.state === 'suspended') {
             this.ctx.resume();
         }
     }
@@ -30,7 +68,7 @@ export class SoundManager {
     toggleMute() {
         this.muted = !this.muted;
         if (this.windGain && this.ctx) {
-            this.windGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
+            this.windGain.gain.setTargetAtTime((this.muted || this.inBackground) ? 0 : 0.045, this.ctx.currentTime, 0.1);
         }
         return this.muted;
     }
@@ -53,7 +91,7 @@ export class SoundManager {
         filter.Q.value = 1.2;
 
         this.windGain = this.ctx.createGain();
-        this.windGain.gain.value = this.muted ? 0 : 0.045;
+        this.windGain.gain.value = (this.muted || this.inBackground) ? 0 : 0.045;
 
         noise.connect(filter);
         filter.connect(this.windGain);
@@ -62,10 +100,9 @@ export class SoundManager {
     }
 
     playCutSuccess() {
-        if (this.muted || !this.ctx) return;
+        if (this.muted || this.inBackground || !this.ctx) return;
         const now = this.ctx.currentTime;
 
-        // Sharp snap + festive rising chord
         const freqs = [523.25, 659.25, 783.99, 1046.5];
         freqs.forEach((f, idx) => {
             const osc = this.ctx.createOscillator();
@@ -82,7 +119,7 @@ export class SoundManager {
     }
 
     playPlayerCut() {
-        if (this.muted || !this.ctx) return;
+        if (this.muted || this.inBackground || !this.ctx) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -98,7 +135,7 @@ export class SoundManager {
     }
 
     playPechaSpark() {
-        if (this.muted || !this.ctx) return;
+        if (this.muted || this.inBackground || !this.ctx) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
