@@ -19,6 +19,7 @@
     <div id="hud">
         <div class="hud-top-left">
             <button id="zoom-btn" class="hud-pill-btn">ZOOM</button>
+            <button id="kites-btn" class="hud-pill-btn">🪁 PATANGS</button>
             <span id="level-badge" class="hud-badge">LVL 1</span>
             <span id="lives-count" class="hud-lives">🪁🪁🪁</span>
         </div>
@@ -68,11 +69,34 @@
             </div>
 
             <div class="skin-row">
-                <span class="skin-label">Choose Patang:</span>
-                <div id="skin-picker" class="skin-picker"></div>
+                <img id="selected-kite-thumb" class="selected-kite-thumb" src="./assets/kites/Common/01_Basant_Sunrise_Patang.png" alt="Selected Kite" />
+                <div class="selected-kite-info">
+                    <span class="skin-label">Selected Patang:</span>
+                    <strong id="selected-kite-name">Basant Sunrise (Common)</strong>
+                </div>
+                <button id="open-kites-modal-btn" class="choose-kite-btn">CHOOSE FROM 50 PATANGS</button>
             </div>
 
             <button id="howto-ok-btn" class="ok-btn">OK</button>
+        </div>
+    </div>
+
+    <!-- 50-Kite Collection Selection Modal -->
+    <div id="kite-select-modal" class="modal-backdrop hidden">
+        <div class="modal-card kite-gallery-card">
+            <div class="gallery-header">
+                <h1 class="modal-title" style="margin-bottom:0;">PATANG COLLECTION (50)</h1>
+                <button id="close-kites-btn" class="hud-icon-btn">✕</button>
+            </div>
+            <div id="rarity-tabs" class="rarity-tabs">
+                <button class="rarity-tab active" data-rarity="All">All (50)</button>
+                <button class="rarity-tab" data-rarity="Common">Common</button>
+                <button class="rarity-tab" data-rarity="Uncommon">Uncommon</button>
+                <button class="rarity-tab" data-rarity="Rare">Rare</button>
+                <button class="rarity-tab" data-rarity="Epic">Epic</button>
+                <button class="rarity-tab" data-rarity="Legendary">Legendary</button>
+            </div>
+            <div id="kite-grid" class="kite-grid"></div>
         </div>
     </div>
 

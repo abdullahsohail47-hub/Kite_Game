@@ -35,16 +35,20 @@ class BasantGame {
         this.boKataBanner = document.getElementById('bo-kata-banner');
 
         this.howToModal = document.getElementById('howto-modal');
+        this.kiteSelectModal = document.getElementById('kite-select-modal');
+        this.kiteGridEl = document.getElementById('kite-grid');
+        this.selectedKiteThumb = document.getElementById('selected-kite-thumb');
+        this.selectedKiteName = document.getElementById('selected-kite-name');
         this.resultModal = document.getElementById('result-modal');
         this.resultTitle = document.getElementById('result-title');
         this.resultDesc = document.getElementById('result-desc');
         this.resultBtn = document.getElementById('result-btn');
-        this.skinPickerEl = document.getElementById('skin-picker');
 
         // Game state
         this.isPlaying = false;
         this.isZoomed = false;
         this.currentLevelIdx = 0;
+        this.matchCount = 0;
         this.selectedSkinIdx = 0;
         this.crops = 0;
         this.lives = 3;
@@ -88,23 +92,55 @@ class BasantGame {
         this.scene.add(this.pechaSpark);
     }
 
-    _initUI() {
-        // Render kite skin selector in How-To / Start modal
+    _renderKiteGrid(rarityFilter = 'All') {
+        this.kiteGridEl.innerHTML = '';
         KITE_SKINS.forEach((skin, idx) => {
-            const btn = document.createElement('button');
-            btn.className = 'skin-chip' + (idx === 0 ? ' active' : '');
-            btn.style.background = `linear-gradient(135deg, ${skin.primary} 50%, ${skin.secondary} 50%)`;
-            btn.title = skin.name;
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.skin-chip').forEach(c => c.classList.remove('active'));
-                btn.classList.add('active');
+            if (rarityFilter !== 'All' && skin.rarity !== rarityFilter) return;
+            const card = document.createElement('button');
+            card.className = 'kite-card' + (idx === this.selectedSkinIdx ? ' active' : '');
+            card.innerHTML = `
+                <img src="${skin.path}" alt="${skin.name}" loading="lazy" />
+                <span class="kite-card-name">${skin.name}</span>
+                <span class="kite-card-meta rarity-${skin.rarity}">${skin.rarity} · ${skin.shape}</span>
+            `;
+            card.addEventListener('click', () => {
                 this.selectedSkinIdx = idx;
-                if (this.playerKite) {
+                this.selectedKiteThumb.src = skin.path;
+                this.selectedKiteName.textContent = `${skin.name} (${skin.rarity})`;
+                if (this.playerKite && this.playerKite.state === 'flying') {
+                    const prevPos = this.playerKite.pos.clone();
+                    const prevLen = this.playerKite.lineLength;
                     this.playerKite.dispose();
-                    this.playerKite = new KiteEntity(this.scene, KITE_SKINS[idx], true);
+                    this.playerKite = new KiteEntity(this.scene, skin, true);
+                    this.playerKite.pos.copy(prevPos);
+                    this.playerKite.lineLength = prevLen;
                 }
+                this._renderKiteGrid(rarityFilter);
+                this.kiteSelectModal.classList.add('hidden');
             });
-            this.skinPickerEl.appendChild(btn);
+            this.kiteGridEl.appendChild(card);
+        });
+    }
+
+    _initUI() {
+        this._renderKiteGrid('All');
+
+        document.querySelectorAll('.rarity-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.rarity-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                this._renderKiteGrid(tab.dataset.rarity);
+            });
+        });
+
+        const openKiteSelect = () => {
+            this._renderKiteGrid(document.querySelector('.rarity-tab.active')?.dataset.rarity || 'All');
+            this.kiteSelectModal.classList.remove('hidden');
+        };
+        document.getElementById('kites-btn').addEventListener('click', openKiteSelect);
+        document.getElementById('open-kites-modal-btn').addEventListener('click', openKiteSelect);
+        document.getElementById('close-kites-btn').addEventListener('click', () => {
+            this.kiteSelectModal.classList.add('hidden');
         });
 
         document.getElementById('howto-ok-btn').addEventListener('click', () => {
@@ -216,6 +252,8 @@ class BasantGame {
 
     startLevel(levelIdx) {
         const cfg = LEVELS[levelIdx];
+        this.env.setBackdrop(this.matchCount);
+        this.matchCount += 1;
         this.crops = 0;
         this.lives = 3;
         this.activePecha = null;
@@ -321,47 +359,93 @@ class BasantGame {
             return;
         }
 
-        // Instant cut when player's rope touches another kite or its rope
         const cutRadius = 3.2;
         for (const ai of this.aiKites) {
             if (ai.state === 'cut') continue;
+            if (ai.hitCooldown > 0) {
+                ai.hitCooldown -= dt;
+                continue;
+            }
+
             const ropeHit = this._getRopeContact(this.playerKite.stringPoints, ai);
             const kiteDist = this.playerKite.pos.distanceTo(ai.pos);
             const effectiveDist = Math.min(ropeHit.minDist, kiteDist);
 
             if (effectiveDist < cutRadius) {
+                ai.hitCooldown = 0.55; // Prevent same overlap counting multiple hits at once
+
                 if (ropeHit.contactPoint) {
                     this.pechaSpark.visible = true;
                     this.pechaSpark.position.copy(ropeHit.contactPoint);
                     setTimeout(() => { this.pechaSpark.visible = false; }, 350);
                 }
 
-                ai.cut();
-                this.crops += 1;
-                this.sound.playCutSuccess();
-                this._showBoKata();
-                this._updateHUD();
-                this.pechaBarWrap.classList.add('hidden');
+                // Random chance (~22%, slightly higher if not pulling) that player's kite gets cut!
+                const playerLoseChance = this.input.pull > 0.3 ? 0.14 : 0.25;
+                if (Math.random() < playerLoseChance) {
+                    this.playerKite.cut();
+                    this.lives -= 1;
+                    this.sound.playPlayerCut();
+                    this._updateHUD();
+                    this.pechaBarWrap.classList.add('hidden');
 
-                if (this.crops >= LEVELS[this.currentLevelIdx].target) {
-                    this.isPlaying = false;
-                    this.resultTitle.textContent = 'BASANT CHAMPION!';
-                    this.resultDesc.textContent = `You cut ${this.crops} kites and cleared Level ${LEVELS[this.currentLevelIdx].level}!`;
-                    this.resultBtn.textContent = 'NEXT LEVEL';
-                    this.resultModal.classList.remove('hidden');
-                } else {
-                    setTimeout(() => {
-                        if (this.isPlaying) {
-                            this._spawnAIKite(LEVELS[this.currentLevelIdx].aiAggro);
-                        }
-                    }, 1500);
+                    if (this.lives <= 0) {
+                        this.isPlaying = false;
+                        this.resultTitle.textContent = 'DOR KAT GAYI!';
+                        this.resultDesc.textContent = `You cut ${this.crops} kites before running out of kites.`;
+                        this.resultBtn.textContent = 'TRY AGAIN';
+                        this.resultModal.classList.remove('hidden');
+                    } else {
+                        this._showBanner('DOR KAT GAYI! 💔', '#ef4444');
+                        setTimeout(() => {
+                            if (this.isPlaying) {
+                                this.playerKite.dispose();
+                                this.playerKite = new KiteEntity(this.scene, KITE_SKINS[this.selectedSkinIdx], true);
+                            }
+                        }, 1400);
+                    }
+                    break;
+                }
+
+                // Otherwise, damage AI kite (takes 2 or 3 touches to cut)
+                ai.hitsTaken += 1;
+                this.sound.playPechaSpark();
+
+                // Update Pecha bar to show remaining hits on this kite
+                const pct = Math.min(100, Math.round((ai.hitsTaken / ai.maxHits) * 100));
+                this.pechaBarWrap.classList.remove('hidden');
+                this.pechaBarFill.style.width = `${pct}%`;
+
+                if (ai.hitsTaken >= ai.maxHits) {
+                    ai.cut();
+                    this.crops += 1;
+                    this.sound.playCutSuccess();
+                    this._showBoKata();
+                    this._updateHUD();
+                    setTimeout(() => { this.pechaBarWrap.classList.add('hidden'); }, 500);
+
+                    if (this.crops >= LEVELS[this.currentLevelIdx].target) {
+                        this.isPlaying = false;
+                        this.resultTitle.textContent = 'BASANT CHAMPION!';
+                        this.resultDesc.textContent = `You cut ${this.crops} kites and cleared Level ${LEVELS[this.currentLevelIdx].level}!`;
+                        this.resultBtn.textContent = 'NEXT LEVEL';
+                        this.resultModal.classList.remove('hidden');
+                    } else {
+                        setTimeout(() => {
+                            if (this.isPlaying) {
+                                this._spawnAIKite(LEVELS[this.currentLevelIdx].aiAggro);
+                            }
+                        }, 1500);
+                    }
                 }
                 break;
             }
         }
     }
 
-    _showBoKata() {
+    _showBanner(text, color = '#b7e832') {
+        this.boKataBanner.textContent = text;
+        this.boKataBanner.style.color = color;
         this.boKataBanner.classList.remove('hidden');
         this.boKataBanner.classList.remove('pop');
         void this.boKataBanner.offsetWidth;
@@ -369,6 +453,10 @@ class BasantGame {
         setTimeout(() => {
             this.boKataBanner.classList.add('hidden');
         }, 1200);
+    }
+
+    _showBoKata() {
+        this._showBanner('BO KATA! ✂️🪁', '#b7e832');
     }
 
     _loop(now) {

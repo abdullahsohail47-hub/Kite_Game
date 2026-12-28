@@ -1,345 +1,151 @@
 /**
  * environment.js
- * Builds the 3D South Asian Basant rooftop skyline, mosque minarets,
- * water tanks, festive bunting, and NPC rooftop kite flyers.
+ * Displays the user's panoramic rooftop/skyline backdrops (alternating bg1.jpg / bg2.jpg)
+ * with foreground rooftop parapet and visible NPC kite flyers on neighboring rooftops.
  */
 
 export function createEnvironment(scene) {
-    // Warm golden-hazy Basant afternoon sky & fog
-    const skyColor = new THREE.Color(0xd8c9b0);
-    scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0xd8c9b0, 0.0042);
+    scene.background = new THREE.Color(0x5ba4e5);
 
-    // Sky gradient dome
-    const skyGeo = new THREE.SphereGeometry(320, 24, 16);
-    const skyMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: {
-            topColor: { value: new THREE.Color(0x5b9bd5) },
-            midColor: { value: new THREE.Color(0xc9d6df) },
-            bottomColor: { value: new THREE.Color(0xe6c89c) }
-        },
-        vertexShader: `
-            varying vec3 vWorldPosition;
-            void main() {
-                vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-                vWorldPosition = worldPosition.xyz;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform vec3 topColor;
-            uniform vec3 midColor;
-            uniform vec3 bottomColor;
-            varying vec3 vWorldPosition;
-            void main() {
-                float h = normalize(vWorldPosition).y;
-                vec3 col = mix(bottomColor, midColor, smoothstep(-0.05, 0.25, h));
-                col = mix(col, topColor, smoothstep(0.25, 0.85, h));
-                gl_FragColor = vec4(col, 1.0);
-            }
-        `
-    });
-    scene.add(new THREE.Mesh(skyGeo, skyMat));
-
-    // Lighting
-    const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x6b5b4d, 0.85);
+    // Lighting for 3D kites & NPC flyers
+    const hemiLight = new THREE.HemisphereLight(0xfff8eb, 0x6b5b4d, 0.95);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.15);
-    sunLight.position.set(45, 75, -35);
+    const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.1);
+    sunLight.position.set(40, 70, -20);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1024;
-    sunLight.shadow.mapSize.height = 1024;
-    sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 200;
-    const d = 70;
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
     scene.add(sunLight);
 
-    // Ground plane
-    const groundGeo = new THREE.PlaneGeometry(500, 500);
-    const groundMat = new THREE.MeshLambertMaterial({ color: 0x4a433d });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -20;
-    scene.add(ground);
-
-    // Player's own rooftop parapet (camera stands at y = 0, z = 0 looking toward -Z)
-    const playerRoofGroup = new THREE.Group();
-    const roofFloor = new THREE.Mesh(
-        new THREE.BoxGeometry(18, 1, 14),
-        new THREE.MeshLambertMaterial({ color: 0x8d867e })
-    );
-    roofFloor.position.set(0, -2.6, 2);
-    roofFloor.receiveShadow = true;
-    playerRoofGroup.add(roofFloor);
-
-    const parapetMat = new THREE.MeshLambertMaterial({ color: 0xa89f94 });
-    const parapet = new THREE.Mesh(new THREE.BoxGeometry(18, 1.3, 0.5), parapetMat);
-    parapet.position.set(0, -1.5, -4.5);
-    parapet.receiveShadow = true;
-    playerRoofGroup.add(parapet);
-
-    // Parapet top ledge
-    const ledge = new THREE.Mesh(
-        new THREE.BoxGeometry(18.2, 0.18, 0.7),
-        new THREE.MeshLambertMaterial({ color: 0xc2b7aa })
-    );
-    ledge.position.set(0, -0.82, -4.5);
-    playerRoofGroup.add(ledge);
-    scene.add(playerRoofGroup);
-
-    // Building palette matching South Asian old-city rooftops
-    const wallColors = [
-        0xd9cbb8, 0x8ecae6, 0xe9d8a6, 0xc8b6a6,
-        0xb5c99a, 0xd4a373, 0xa8dadc, 0xe29578,
-        0xcbd5e1, 0xeddcd2
+    // Load alternating panoramic backdrops (bg1.jpg & bg2.jpg)
+    const loader = new THREE.TextureLoader();
+    const backdrops = [
+        loader.load('./assets/bg1.jpg'),
+        loader.load('./assets/bg2.jpg')
     ];
-    const roofColors = [0x9e978e, 0x7f8c8d, 0x8d7b68, 0x6d6875];
-    const tankColors = [0x1d3557, 0x2a9d8f, 0x222222, 0x457b9d];
 
+    const backdropMat = new THREE.MeshBasicMaterial({
+        map: backdrops[0],
+        depthWrite: false
+    });
+    const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(310, 165), backdropMat);
+    backdropMesh.position.set(0, 26, -115);
+    scene.add(backdropMesh);
+
+    // Player's own rooftop parapet in immediate foreground
+    const parapetGroup = new THREE.Group();
+    const parapet = new THREE.Mesh(
+        new THREE.BoxGeometry(26, 1.4, 0.6),
+        new THREE.MeshLambertMaterial({ color: 0xb08968 })
+    );
+    parapet.position.set(0, -2.0, -5.2);
+    parapetGroup.add(parapet);
+
+    const ledge = new THREE.Mesh(
+        new THREE.BoxGeometry(26.4, 0.2, 0.8),
+        new THREE.MeshLambertMaterial({ color: 0xd9cbb8 })
+    );
+    ledge.position.set(0, -1.25, -5.2);
+    parapetGroup.add(ledge);
+    scene.add(parapetGroup);
+
+    // Mid-ground rooftop ledges with visible NPC kite flyers
     const npcFlyers = [];
-    const buildingGroup = new THREE.Group();
+    const roofSpots = [
+        { x: -24, y: -4.2, z: -22, col: 0xd9cbb8 },
+        { x: -13, y: -3.6, z: -26, col: 0x8ecae6 },
+        { x: -4,  y: -4.5, z: -30, col: 0xe9d8a6 },
+        { x: 6,   y: -3.8, z: -24, col: 0xe29578 },
+        { x: 16,  y: -4.3, z: -28, col: 0xa8dadc },
+        { x: 26,  y: -3.9, z: -23, col: 0xd4a373 },
+        { x: -19, y: -5.0, z: -36, col: 0xc8b6a6 },
+        { x: 12,  y: -4.8, z: -35, col: 0xb5c99a }
+    ];
 
-    // Deterministic pseudo-random helper
-    let seed = 4219;
-    function rand() {
-        seed = (seed * 16807) % 2147483647;
-        return (seed - 1) / 2147483646;
-    }
+    roofSpots.forEach((spot, i) => {
+        // Small rooftop terrace ledge so flyers stand naturally on rooftops
+        const roofSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(6.5, 4.0, 4.5),
+            new THREE.MeshLambertMaterial({ color: spot.col })
+        );
+        roofSlab.position.set(spot.x, spot.y - 2.0, spot.z);
+        scene.add(roofSlab);
 
-    // Create dense neighborhood of rooftops in front of player (-Z) and sides
-    const rows = 7;
-    const cols = 11;
-    for (let r = 0; r < rows; r++) {
-        for (let c = -Math.floor(cols / 2); c <= Math.floor(cols / 2); c++) {
-            const zCenter = -16 - r * 17 - rand() * 4;
-            const xCenter = c * 15 + (rand() - 0.5) * 4;
-            const w = 10 + rand() * 5;
-            const dLen = 10 + rand() * 5;
-            const roofY = -5 + (rand() - 0.45) * 7 - r * 0.4;
-            const h = roofY + 20;
+        const flyer = createNPCFlyer(i);
+        flyer.group.position.set(spot.x, spot.y, spot.z);
+        scene.add(flyer.group);
 
-            const wallColor = wallColors[Math.floor(rand() * wallColors.length)];
-            const roofColor = roofColors[Math.floor(rand() * roofColors.length)];
-
-            const bldg = new THREE.Mesh(
-                new THREE.BoxGeometry(w, h, dLen),
-                new THREE.MeshLambertMaterial({ color: wallColor })
-            );
-            bldg.position.set(xCenter, roofY - h / 2, zCenter);
-            bldg.castShadow = true;
-            bldg.receiveShadow = true;
-            buildingGroup.add(bldg);
-
-            // Roof slab
-            const slab = new THREE.Mesh(
-                new THREE.BoxGeometry(w + 0.3, 0.35, dLen + 0.3),
-                new THREE.MeshLambertMaterial({ color: roofColor })
-            );
-            slab.position.set(xCenter, roofY + 0.15, zCenter);
-            slab.receiveShadow = true;
-            buildingGroup.add(slab);
-
-            // Parapet walls on rooftop
-            const pH = 0.75;
-            const pMat = new THREE.MeshLambertMaterial({ color: wallColor });
-            const frontP = new THREE.Mesh(new THREE.BoxGeometry(w, pH, 0.3), pMat);
-            frontP.position.set(xCenter, roofY + pH / 2 + 0.3, zCenter + dLen / 2 - 0.15);
-            buildingGroup.add(frontP);
-
-            const backP = new THREE.Mesh(new THREE.BoxGeometry(w, pH, 0.3), pMat);
-            backP.position.set(xCenter, roofY + pH / 2 + 0.3, zCenter - dLen / 2 + 0.15);
-            buildingGroup.add(backP);
-
-            // Rooftop water tank on some buildings
-            if (rand() > 0.42) {
-                const tCol = tankColors[Math.floor(rand() * tankColors.length)];
-                const tank = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.85, 0.85, 1.5, 10),
-                    new THREE.MeshLambertMaterial({ color: tCol })
-                );
-                tank.position.set(
-                    xCenter + (rand() - 0.5) * (w * 0.45),
-                    roofY + 1.1,
-                    zCenter + (rand() - 0.5) * (dLen * 0.45)
-                );
-                tank.castShadow = true;
-                buildingGroup.add(tank);
-            }
-
-            // Staircase mumty / room on some rooftops
-            if (rand() > 0.55) {
-                const mumty = new THREE.Mesh(
-                    new THREE.BoxGeometry(3.2, 2.4, 3.2),
-                    new THREE.MeshLambertMaterial({ color: wallColor })
-                );
-                mumty.position.set(
-                    xCenter - w * 0.2,
-                    roofY + 1.4,
-                    zCenter - dLen * 0.2
-                );
-                mumty.castShadow = true;
-                buildingGroup.add(mumty);
-            }
-
-            // Basant flag / bamboo pole on some rooftops
-            if (rand() > 0.65) {
-                const pole = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.05, 0.06, 3.2, 6),
-                    new THREE.MeshLambertMaterial({ color: 0x6b4f35 })
-                );
-                pole.position.set(xCenter + w * 0.3, roofY + 1.9, zCenter + dLen * 0.3);
-                buildingGroup.add(pole);
-
-                const flagCols = [0xffbe0b, 0xfb5607, 0xff006e, 0x3a86ff, 0x06d6a0];
-                const flag = new THREE.Mesh(
-                    new THREE.PlaneGeometry(1.1, 0.65),
-                    new THREE.MeshBasicMaterial({
-                        color: flagCols[Math.floor(rand() * flagCols.length)],
-                        side: THREE.DoubleSide
-                    })
-                );
-                flag.position.set(xCenter + w * 0.3 + 0.55, roofY + 3.1, zCenter + dLen * 0.3);
-                buildingGroup.add(flag);
-            }
-
-            // Place NPC kite flyers on visible mid-ground rooftops (rows 0..3, inner cols)
-            if (r >= 0 && r <= 3 && Math.abs(c) <= 3 && rand() > 0.45) {
-                const flyer = createNPCFlyer(rand);
-                const fx = xCenter + (rand() - 0.5) * 3;
-                const fz = zCenter + (rand() - 0.5) * 2;
-                flyer.group.position.set(fx, roofY + 0.32, fz);
-                buildingGroup.add(flyer.group);
-                npcFlyers.push({
-                    ...flyer,
-                    anchorPos: new THREE.Vector3(fx, roofY + 2.1, fz)
-                });
-            }
-        }
-    }
-
-    // Add iconic Mosque with domes & minarets in the background skyline (like the video)
-    const mosque = createMosque();
-    mosque.position.set(22, -6, -135);
-    buildingGroup.add(mosque);
-
-    scene.add(buildingGroup);
+        npcFlyers.push({
+            ...flyer,
+            anchorPos: new THREE.Vector3(spot.x, spot.y + 1.8, spot.z)
+        });
+    });
 
     return {
         npcFlyers,
+        setBackdrop(index) {
+            const idx = index % backdrops.length;
+            backdropMat.map = backdrops[idx];
+            backdropMat.needsUpdate = true;
+        },
         update(time) {
             for (let i = 0; i < npcFlyers.length; i++) {
                 const f = npcFlyers[i];
-                const sway = Math.sin(time * 2.5 + i * 1.7) * 0.25;
-                f.rightArm.rotation.x = -1.2 + sway;
-                f.leftArm.rotation.x = -0.9 - sway * 0.8;
+                const sway = Math.sin(time * 2.6 + i * 1.5) * 0.28;
+                f.rightArm.rotation.x = -1.25 + sway;
+                f.leftArm.rotation.x = -0.95 - sway * 0.75;
             }
         }
     };
 }
 
-function createNPCFlyer(rand) {
+function createNPCFlyer(index) {
     const group = new THREE.Group();
-    const shirtColors = [0x10b981, 0x059669, 0xef4444, 0xf59e0b, 0x3b82f6];
-    const shirtColor = shirtColors[Math.floor(rand() * shirtColors.length)];
+    const shirtColors = [0x10b981, 0xef4444, 0xf59e0b, 0x3b82f6, 0xec4899, 0x06b6d4];
+    const shirtColor = shirtColors[index % shirtColors.length];
 
     const skinMat = new THREE.MeshLambertMaterial({ color: 0xd49a6a });
     const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
-    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
+    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
 
     // Legs
-    const legGeo = new THREE.BoxGeometry(0.24, 0.85, 0.24);
+    const legGeo = new THREE.BoxGeometry(0.26, 0.9, 0.26);
     const leftLeg = new THREE.Mesh(legGeo, pantsMat);
-    leftLeg.position.set(-0.16, 0.425, 0);
+    leftLeg.position.set(-0.17, 0.45, 0);
     group.add(leftLeg);
 
     const rightLeg = new THREE.Mesh(legGeo, pantsMat);
-    rightLeg.position.set(0.16, 0.425, 0);
+    rightLeg.position.set(0.17, 0.45, 0);
     group.add(rightLeg);
 
     // Torso
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.8, 0.34), shirtMat);
-    torso.position.set(0, 1.25, 0);
-    torso.castShadow = true;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.85, 0.36), shirtMat);
+    torso.position.set(0, 1.32, 0);
     group.add(torso);
 
-    // Head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), skinMat);
-    head.position.set(0, 1.88, 0);
+    // Head & Hair
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), skinMat);
+    head.position.set(0, 1.98, 0);
     group.add(head);
 
-    // Hair
     const hair = new THREE.Mesh(
-        new THREE.SphereGeometry(0.25, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        new THREE.MeshLambertMaterial({ color: 0x1a1a1a })
+        new THREE.SphereGeometry(0.27, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshLambertMaterial({ color: 0x111827 })
     );
-    hair.position.set(0, 1.9, 0);
+    hair.position.set(0, 2.0, 0);
     group.add(hair);
 
     // Arms raised holding kite string
-    const armGeo = new THREE.BoxGeometry(0.16, 0.65, 0.16);
+    const armGeo = new THREE.BoxGeometry(0.18, 0.7, 0.18);
     const leftArm = new THREE.Mesh(armGeo, skinMat);
-    leftArm.position.set(-0.42, 1.55, -0.15);
+    leftArm.position.set(-0.46, 1.62, -0.15);
     leftArm.rotation.x = -1.0;
     group.add(leftArm);
 
     const rightArm = new THREE.Mesh(armGeo, skinMat);
-    rightArm.position.set(0.42, 1.55, -0.15);
-    rightArm.rotation.x = -1.2;
+    rightArm.position.set(0.46, 1.62, -0.15);
+    rightArm.rotation.x = -1.25;
     group.add(rightArm);
 
+    group.scale.set(1.15, 1.15, 1.15);
     return { group, leftArm, rightArm };
-}
-
-function createMosque() {
-    const group = new THREE.Group();
-    const stoneMat = new THREE.MeshLambertMaterial({ color: 0xd9cbb8 });
-    const domeMat = new THREE.MeshLambertMaterial({ color: 0xf4f1de });
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xb08968 });
-
-    // Main hall
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(28, 16, 18), stoneMat);
-    hall.position.y = 8;
-    group.add(hall);
-
-    // Central dome
-    const mainDome = new THREE.Mesh(
-        new THREE.SphereGeometry(6.5, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65),
-        domeMat
-    );
-    mainDome.position.set(0, 16, 0);
-    group.add(mainDome);
-
-    // Side domes
-    [-8, 8].forEach(x => {
-        const sd = new THREE.Mesh(
-            new THREE.SphereGeometry(3.6, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65),
-            domeMat
-        );
-        sd.position.set(x, 16, 0);
-        group.add(sd);
-    });
-
-    // Twin tall minarets
-    [-16, 16].forEach(x => {
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 34, 12), stoneMat);
-        tower.position.set(x, 17, 6);
-        group.add(tower);
-
-        const balcony = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.9, 12), trimMat);
-        balcony.position.set(x, 26, 6);
-        group.add(balcony);
-
-        const topDome = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.5, 12), domeMat);
-        topDome.position.set(x, 36.2, 6);
-        group.add(topDome);
-    });
-
-    return group;
 }

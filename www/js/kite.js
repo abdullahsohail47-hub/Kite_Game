@@ -4,50 +4,19 @@
  * dynamic catenary string (manjha), and flight/cut physics.
  */
 
-export const KITE_SKINS = [
-    { id: 'classic', name: 'Lahori Red', primary: '#e63946', secondary: '#ffffff', accent: '#ffd166' },
-    { id: 'basant', name: 'Basant Gold', primary: '#ffb703', secondary: '#1d3557', accent: '#fb8500' },
-    { id: 'emerald', name: 'Green Chakkar', primary: '#06d6a0', secondary: '#ffffff', accent: '#073b4c' },
-    { id: 'royal', name: 'Royal Blue', primary: '#3a86ff', secondary: '#ffbe0b', accent: '#ff006e' },
-    { id: 'sunset', name: 'Neon Pink', primary: '#ff006e', secondary: '#ffbe0b', accent: '#8338ec' }
-];
+import { KITES_CATALOG } from './kites_catalog.js';
 
-function createKiteTexture(skin) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
+export const KITE_SKINS = KITES_CATALOG;
 
-    // Background
-    ctx.fillStyle = skin.primary;
-    ctx.fillRect(0, 0, 256, 256);
+const textureLoader = new THREE.TextureLoader();
+const textureCache = new Map();
 
-    // Diagonal quarter / Basant pattern
-    ctx.fillStyle = skin.secondary;
-    ctx.beginPath();
-    ctx.moveTo(128, 0);
-    ctx.lineTo(256, 128);
-    ctx.lineTo(128, 256);
-    ctx.closePath();
-    ctx.fill();
-
-    // Center diamond / circle motif
-    ctx.fillStyle = skin.accent;
-    ctx.beginPath();
-    ctx.arc(128, 128, 42, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = skin.primary;
-    ctx.beginPath();
-    ctx.arc(128, 128, 20, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp border & spine lines
-    ctx.strokeStyle = '#222222';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(2, 2, 252, 252);
-
-    const tex = new THREE.CanvasTexture(canvas);
+function getKiteTexture(skin) {
+    if (textureCache.has(skin.path)) {
+        return textureCache.get(skin.path);
+    }
+    const tex = textureLoader.load(skin.path);
+    textureCache.set(skin.path, tex);
     return tex;
 }
 
@@ -76,6 +45,9 @@ export class KiteEntity {
         this.spinVelocity = 0;
         this.tapBoost = 0;
         this.tension = 0.2; // 0..1
+        this.hitsTaken = 0;
+        this.maxHits = 2 + Math.floor(Math.random() * 2); // 2 or 3 touches to cut
+        this.hitCooldown = 0;
         this.stringPoints = [];
         for (let i = 0; i <= 16; i++) {
             this.stringPoints.push(new THREE.Vector3());
@@ -94,36 +66,39 @@ export class KiteEntity {
     _buildMesh() {
         this.group = new THREE.Group();
 
-        // Diamond patang body
-        const tex = createKiteTexture(this.skin);
-        const bodyGeo = new THREE.PlaneGeometry(2.3, 2.3);
+        // High-res transparent PNG kite silhouette
+        const tex = getKiteTexture(this.skin);
+        const bodyGeo = new THREE.PlaneGeometry(3.1, 3.1);
         const bodyMat = new THREE.MeshLambertMaterial({
             map: tex,
+            transparent: true,
+            alphaTest: 0.15,
             side: THREE.DoubleSide
         });
-        const diamond = new THREE.Mesh(bodyGeo, bodyMat);
-        diamond.rotation.z = Math.PI / 4;
-        diamond.castShadow = true;
-        this.group.add(diamond);
+        const kitePlane = new THREE.Mesh(bodyGeo, bodyMat);
+        kitePlane.castShadow = true;
+        this.group.add(kitePlane);
 
-        // Tail / Puchhal
-        const tailGeo = new THREE.ConeGeometry(0.42, 0.9, 3);
+        // Subtle fluttering tail ribbon
+        const tailColors = {
+            Common: 0xfbbf24,
+            Uncommon: 0x34d399,
+            Rare: 0x60a5fa,
+            Epic: 0xc084fc,
+            Legendary: 0xfde047
+        };
+        const tailGeo = new THREE.ConeGeometry(0.28, 0.75, 3);
         const tailMat = new THREE.MeshLambertMaterial({
-            color: this.skin.accent,
+            color: tailColors[this.skin.rarity] || 0xfbbf24,
             side: THREE.DoubleSide
         });
         this.tail = new THREE.Mesh(tailGeo, tailMat);
-        this.tail.position.set(0, -1.95, 0);
+        this.tail.position.set(0, -1.7, 0);
         this.tail.rotation.z = Math.PI;
         this.group.add(this.tail);
 
-        // Bamboo spine
-        const spineMat = new THREE.MeshBasicMaterial({ color: 0x3b2f2f });
-        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.2, 0.04), spineMat);
-        this.group.add(spine);
-
         // Scale slightly larger for player readability
-        const scale = this.isPlayer ? 1.05 : 0.95;
+        const scale = this.isPlayer ? 1.1 : 0.98;
         this.group.scale.set(scale, scale, scale);
         this.group.position.copy(this.pos);
         this.scene.add(this.group);
@@ -137,9 +112,9 @@ export class KiteEntity {
         }
         const geo = new THREE.BufferGeometry().setFromPoints(points);
         const mat = new THREE.LineBasicMaterial({
-            color: this.isPlayer ? 0xffffff : 0xe5e7eb,
+            color: this.isPlayer ? 0xec008c : 0xe5e7eb,
             transparent: true,
-            opacity: this.isPlayer ? 0.95 : 0.72
+            opacity: this.isPlayer ? 0.96 : 0.72
         });
         this.stringLine = new THREE.Line(geo, mat);
         this.scene.add(this.stringLine);
@@ -226,12 +201,12 @@ export class KiteEntity {
         const targetZ = -this.lineLength;
         this.pos.z = THREE.MathUtils.lerp(this.pos.z, targetZ, dt * 5.5);
 
-        // Spin (chakkar) when rope is loosened (dila / Send Line)
+        // Spin (chakkar) at a natural, readable speed when rope is loosened (dila / Send Line)
         this.tapBoost = THREE.MathUtils.lerp(this.tapBoost, 0, dt * 8);
         if (input.send > 0 || this.tension < 0.22) {
             const spinDir = this.vel.x >= 0 ? 1 : -1;
-            const targetSpinVel = spinDir * (5.5 + input.send * 6.5);
-            this.spinVelocity = THREE.MathUtils.lerp(this.spinVelocity, targetSpinVel, dt * 5);
+            const targetSpinVel = spinDir * (1.8 + input.send * 1.8);
+            this.spinVelocity = THREE.MathUtils.lerp(this.spinVelocity, targetSpinVel, dt * 4);
             this.spinAngle += this.spinVelocity * dt;
         } else {
             // Pulling or tapping locks the kite toward its current heading
