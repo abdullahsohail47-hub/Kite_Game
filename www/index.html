@@ -12,21 +12,37 @@
     <!-- 3D Rooftop & Sky Canvas -->
     <canvas id="game-canvas"></canvas>
 
-    <!-- 2D First-Person Cartoon Hands Overlay -->
+    <!-- 2D First-Person Charkhi & Hands Overlay -->
     <canvas id="hands-canvas"></canvas>
 
-    <!-- HUD Overlay -->
-    <div id="hud">
+    <!-- Always-Visible Top Bar: Left & Right 320x50 Banner Ad Spaces -->
+    <div id="top-ad-bar">
+        <div id="ad-banner-left" class="ad-slot-320x50">
+            <span>AD BANNER (320 × 50)</span>
+        </div>
+        <div id="ad-banner-right" class="ad-slot-320x50">
+            <span>AD BANNER (320 × 50)</span>
+        </div>
+    </div>
+
+    <!-- Always-Visible Coin Box (Right Side below Top-Right Banner Ad) -->
+    <div id="coin-box" class="coin-box">
+        <span class="coin-icon">🪙</span>
+        <span id="coin-count">500</span>
+    </div>
+
+    <!-- In-Game HUD Overlay (hidden on Main Menu) -->
+    <div id="hud" class="hidden">
         <div class="hud-top-left">
             <button id="zoom-btn" class="hud-pill-btn">ZOOM</button>
             <button id="kites-btn" class="hud-pill-btn">🪁 PATANGS</button>
-            <span id="level-badge" class="hud-badge">LVL 1</span>
+            <span id="level-badge" class="hud-badge">EASY</span>
             <span id="lives-count" class="hud-lives">🪁🪁🪁</span>
         </div>
 
         <div class="hud-top-right">
             <button id="mute-btn" class="hud-icon-btn" title="Sound">🔊</button>
-            <button id="back-btn" class="hud-icon-btn" title="Menu">↩</button>
+            <button id="back-btn" class="hud-icon-btn" title="Menu">🏠</button>
             <div class="crop-score-card">
                 <div class="crop-num" id="crop-count">0</div>
                 <div class="crop-label">CROP</div>
@@ -34,7 +50,7 @@
             </div>
         </div>
 
-        <!-- Pecha Tension Bar -->
+        <!-- Pecha Tension Bar (below ZOOM, transparent) -->
         <div id="pecha-bar-wrap" class="hidden">
             <div class="pecha-title">⚡ PECHA! PULL TO CUT ⚡</div>
             <div class="pecha-track">
@@ -42,50 +58,61 @@
             </div>
         </div>
 
-        <!-- Bo Kata Celebration Banner -->
+        <!-- Bo Kata / Dor Kat Gayi Banner -->
         <div id="bo-kata-banner" class="hidden">BO KATA! ✂️🪁</div>
     </div>
 
-    <!-- How To Play / Start Modal (matches video layout) -->
-    <div id="howto-modal" class="modal-backdrop">
-        <div class="modal-card">
-            <h1 class="modal-title">HOW TO PLAY</h1>
-            <div class="howto-grid">
-                <div class="howto-item">
-                    <div class="howto-icon">⬇️</div>
-                    <div class="howto-name">Pull Line</div>
-                    <div class="howto-sub">Swipe Down / S</div>
-                </div>
-                <div class="howto-item">
-                    <div class="howto-icon">👆</div>
-                    <div class="howto-name">Move</div>
-                    <div class="howto-sub">Drag Screen / A-D</div>
-                </div>
-                <div class="howto-item">
-                    <div class="howto-icon">⬆️</div>
-                    <div class="howto-name">Send Line</div>
-                    <div class="howto-sub">Swipe Up / W</div>
-                </div>
+    <!-- 1. MAIN MENU -->
+    <div id="main-menu" class="main-menu-overlay">
+        <div class="menu-left-panel">
+            <div class="game-logo-card">
+                <div class="logo-sub">LAHORE · BASANT FESTIVAL</div>
+                <h1 class="logo-title">BASANT KITE<br />FIGHTING 3D</h1>
             </div>
+            <button id="menu-play-btn" class="play-hero-btn">
+                <span class="play-tri">▶</span> PLAY NOW
+            </button>
+        </div>
 
-            <div class="skin-row">
-                <img id="selected-kite-thumb" class="selected-kite-thumb" src="./assets/kites/Common/01_Basant_Sunrise_Patang.png" alt="Selected Kite" />
-                <div class="selected-kite-info">
-                    <span class="skin-label">Selected Patang:</span>
-                    <strong id="selected-kite-name">Basant Sunrise (Common)</strong>
-                </div>
-                <button id="open-kites-modal-btn" class="choose-kite-btn">CHOOSE FROM 50 PATANGS</button>
-            </div>
-
-            <button id="howto-ok-btn" class="ok-btn">OK</button>
+        <div class="menu-right-bottom">
+            <button id="btn-rate" class="menu-action-btn">⭐<span>Rate Us</span></button>
+            <button id="btn-more" class="menu-action-btn">🎮<span>More Games</span></button>
+            <button id="btn-settings" class="menu-action-btn">⚙️<span>Settings</span></button>
         </div>
     </div>
 
-    <!-- 50-Kite Collection Selection Modal -->
+    <!-- 2. MODE SELECTION MODAL (Easy / Medium / Hard) -->
+    <div id="mode-modal" class="modal-backdrop hidden">
+        <div class="modal-card mode-card-wrap">
+            <div class="gallery-header">
+                <h1 class="modal-title" style="margin-bottom:0;">SELECT MODE</h1>
+                <button id="close-mode-btn" class="hud-icon-btn">✕</button>
+            </div>
+            <div class="mode-grid">
+                <button class="mode-card mode-easy" data-mode="0">
+                    <div class="mode-badge">EASY</div>
+                    <div class="mode-icon">🌤️</div>
+                    <div class="mode-info">Target: 5 Kites<br />Calm Wind · +100 🪙</div>
+                </button>
+                <button class="mode-card mode-medium" data-mode="1">
+                    <div class="mode-badge">MEDIUM</div>
+                    <div class="mode-icon">💨</div>
+                    <div class="mode-info">Target: 8 Kites<br />Fast Pecha · +200 🪙</div>
+                </button>
+                <button class="mode-card mode-hard" data-mode="2">
+                    <div class="mode-badge">HARD</div>
+                    <div class="mode-icon">⚡</div>
+                    <div class="mode-info">Target: 12 Kites<br />Pro Flyers · +350 🪙</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. PATANG SELECTION MODAL (50 Kites) -->
     <div id="kite-select-modal" class="modal-backdrop hidden">
         <div class="modal-card kite-gallery-card">
             <div class="gallery-header">
-                <h1 class="modal-title" style="margin-bottom:0;">PATANG COLLECTION (50)</h1>
+                <h1 class="modal-title" style="margin-bottom:0;">CHOOSE YOUR PATANG (50)</h1>
                 <button id="close-kites-btn" class="hud-icon-btn">✕</button>
             </div>
             <div id="rarity-tabs" class="rarity-tabs">
@@ -100,12 +127,51 @@
         </div>
     </div>
 
-    <!-- Level Complete / Game Over Modal -->
+    <!-- 4. SETTINGS & HOW TO PLAY MODAL -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="gallery-header">
+                <h1 class="modal-title" style="margin-bottom:0;">SETTINGS & CONTROLS</h1>
+                <button id="close-settings-btn" class="hud-icon-btn">✕</button>
+            </div>
+            <div class="settings-row">
+                <span>Sound & Wind Effects</span>
+                <button id="settings-sound-toggle" class="hud-pill-btn active">ON 🔊</button>
+            </div>
+            <div class="howto-grid" style="margin-top:14px;">
+                <div class="howto-item">
+                    <div class="howto-icon">⬇️</div>
+                    <div class="howto-name">Pull Line</div>
+                    <div class="howto-sub">Swipe Down / S</div>
+                </div>
+                <div class="howto-item">
+                    <div class="howto-icon">👆</div>
+                    <div class="howto-name">Move</div>
+                    <div class="howto-sub">Tap & Drag / A-D</div>
+                </div>
+                <div class="howto-item">
+                    <div class="howto-icon">⬆️</div>
+                    <div class="howto-name">Dheel</div>
+                    <div class="howto-sub">Swipe Up / W</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. LEVEL COMPLETE / LEVEL FAIL MODAL -->
     <div id="result-modal" class="modal-backdrop hidden">
-        <div class="modal-card result-card">
-            <h1 id="result-title" class="modal-title">BASANT CHAMPION!</h1>
+        <div id="result-card" class="modal-card result-card">
+            <div id="result-emoji" class="result-emoji">🏆</div>
+            <h1 id="result-title" class="modal-title">LEVEL COMPLETE!</h1>
             <p id="result-desc" class="result-desc"></p>
-            <button id="result-btn" class="ok-btn">NEXT LEVEL</button>
+            <div class="result-stats">
+                <div class="stat-pill"><span>Kites Cut</span><strong id="stat-crops">0</strong></div>
+                <div class="stat-pill"><span>Coins Earned</span><strong id="stat-coins">+0 🪙</strong></div>
+            </div>
+            <div class="result-actions">
+                <button id="result-menu-btn" class="sec-btn">MAIN MENU</button>
+                <button id="result-btn" class="ok-btn">PLAY AGAIN</button>
+            </div>
         </div>
     </div>
 

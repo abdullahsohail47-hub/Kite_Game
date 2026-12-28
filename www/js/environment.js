@@ -27,8 +27,8 @@ export function createEnvironment(scene) {
         map: backdrops[0],
         depthWrite: false
     });
-    const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(310, 165), backdropMat);
-    backdropMesh.position.set(0, 26, -115);
+    const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(460, 245), backdropMat);
+    backdropMesh.position.set(0, 32, -115);
     scene.add(backdropMesh);
 
     // Player's own rooftop parapet in immediate foreground

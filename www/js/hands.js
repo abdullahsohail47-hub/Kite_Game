@@ -75,21 +75,6 @@ export class HandsOverlay {
 
         const grip = this.getGripScreenPos(dt, input);
 
-        // Draw foreground continuation of the pink dor from pinch to kite direction
-        if (kiteScreenPos) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(236, 0, 140, 0.92)';
-            ctx.lineWidth = Math.max(2.5, w * 0.0024);
-            ctx.beginPath();
-            ctx.moveTo(grip.leftX, grip.leftY);
-            ctx.lineTo(
-                THREE.MathUtils.lerp(grip.leftX, kiteScreenPos.x, 0.22),
-                THREE.MathUtils.lerp(grip.leftY, kiteScreenPos.y, 0.22)
-            );
-            ctx.stroke();
-            ctx.restore();
-        }
-
         // Draw the user's Hands + Charkhi artwork
         if (this.imgLoaded) {
             ctx.save();

@@ -10,9 +10,9 @@ import { HandsOverlay } from './hands.js';
 import { SoundManager } from './audio.js';
 
 const LEVELS = [
-    { level: 1, target: 5, aiCount: 4, aiAggro: 0.45 },
-    { level: 2, target: 8, aiCount: 5, aiAggro: 0.65 },
-    { level: 3, target: 12, aiCount: 6, aiAggro: 0.85 }
+    { level: 1, name: 'EASY', target: 5, aiCount: 4, aiAggro: 0.42, bonus: 100 },
+    { level: 2, name: 'MEDIUM', target: 8, aiCount: 5, aiAggro: 0.65, bonus: 200 },
+    { level: 3, name: 'HARD', target: 12, aiCount: 6, aiAggro: 0.88, bonus: 350 }
 ];
 
 class BasantGame {
@@ -23,6 +23,12 @@ class BasantGame {
         this.sound = new SoundManager();
 
         // UI Elements
+        this.hudEl = document.getElementById('hud');
+        this.mainMenuEl = document.getElementById('main-menu');
+        this.modeModal = document.getElementById('mode-modal');
+        this.settingsModal = document.getElementById('settings-modal');
+        this.coinCountEl = document.getElementById('coin-count');
+
         this.cropCountEl = document.getElementById('crop-count');
         this.targetCountEl = document.getElementById('target-count');
         this.livesCountEl = document.getElementById('lives-count');
@@ -34,22 +40,26 @@ class BasantGame {
         this.pechaBarFill = document.getElementById('pecha-bar-fill');
         this.boKataBanner = document.getElementById('bo-kata-banner');
 
-        this.howToModal = document.getElementById('howto-modal');
         this.kiteSelectModal = document.getElementById('kite-select-modal');
         this.kiteGridEl = document.getElementById('kite-grid');
-        this.selectedKiteThumb = document.getElementById('selected-kite-thumb');
-        this.selectedKiteName = document.getElementById('selected-kite-name');
         this.resultModal = document.getElementById('result-modal');
+        this.resultCard = document.getElementById('result-card');
+        this.resultEmoji = document.getElementById('result-emoji');
         this.resultTitle = document.getElementById('result-title');
         this.resultDesc = document.getElementById('result-desc');
+        this.statCropsEl = document.getElementById('stat-crops');
+        this.statCoinsEl = document.getElementById('stat-coins');
         this.resultBtn = document.getElementById('result-btn');
 
         // Game state
         this.isPlaying = false;
         this.isZoomed = false;
+        this.pendingStartFromMenu = false;
         this.currentLevelIdx = 0;
         this.matchCount = 0;
         this.selectedSkinIdx = 0;
+        this.coins = parseInt(localStorage.getItem('basant_coins') || '500', 10);
+        this.sessionCoins = 0;
         this.crops = 0;
         this.lives = 3;
         this.aiKites = [];
@@ -92,6 +102,23 @@ class BasantGame {
         this.scene.add(this.pechaSpark);
     }
 
+    _addCoins(amount) {
+        this.coins += amount;
+        this.sessionCoins += amount;
+        localStorage.setItem('basant_coins', String(this.coins));
+        this.coinCountEl.textContent = this.coins;
+    }
+
+    _showMainMenu() {
+        this.isPlaying = false;
+        this.hudEl.classList.add('hidden');
+        this.modeModal.classList.add('hidden');
+        this.kiteSelectModal.classList.add('hidden');
+        this.settingsModal.classList.add('hidden');
+        this.resultModal.classList.add('hidden');
+        this.mainMenuEl.classList.remove('hidden');
+    }
+
     _renderKiteGrid(rarityFilter = 'All') {
         this.kiteGridEl.innerHTML = '';
         KITE_SKINS.forEach((skin, idx) => {
@@ -105,9 +132,14 @@ class BasantGame {
             `;
             card.addEventListener('click', () => {
                 this.selectedSkinIdx = idx;
-                this.selectedKiteThumb.src = skin.path;
-                this.selectedKiteName.textContent = `${skin.name} (${skin.rarity})`;
-                if (this.playerKite && this.playerKite.state === 'flying') {
+                this.kiteSelectModal.classList.add('hidden');
+
+                if (this.pendingStartFromMenu) {
+                    this.pendingStartFromMenu = false;
+                    this.mainMenuEl.classList.add('hidden');
+                    this.hudEl.classList.remove('hidden');
+                    this.startLevel(this.currentLevelIdx);
+                } else if (this.playerKite && this.playerKite.state === 'flying') {
                     const prevPos = this.playerKite.pos.clone();
                     const prevLen = this.playerKite.lineLength;
                     this.playerKite.dispose();
@@ -115,16 +147,62 @@ class BasantGame {
                     this.playerKite.pos.copy(prevPos);
                     this.playerKite.lineLength = prevLen;
                 }
-                this._renderKiteGrid(rarityFilter);
-                this.kiteSelectModal.classList.add('hidden');
             });
             this.kiteGridEl.appendChild(card);
         });
     }
 
     _initUI() {
+        this.coinCountEl.textContent = this.coins;
         this._renderKiteGrid('All');
 
+        // Main Menu: PLAY -> Mode Selection
+        document.getElementById('menu-play-btn').addEventListener('click', () => {
+            this.sound.init();
+            this.sound.resume();
+            this.modeModal.classList.remove('hidden');
+        });
+
+        // Main Menu: Rate Us, More Games, Settings
+        document.getElementById('btn-rate').addEventListener('click', () => {
+            window.open('https://play.google.com/store/apps/details?id=com.kite.game.basant.wali.game.festival', '_blank');
+        });
+        document.getElementById('btn-more').addEventListener('click', () => {
+            window.open('https://play.google.com/store/apps', '_blank');
+        });
+        document.getElementById('btn-settings').addEventListener('click', () => {
+            this.settingsModal.classList.remove('hidden');
+        });
+        document.getElementById('close-settings-btn').addEventListener('click', () => {
+            this.settingsModal.classList.add('hidden');
+        });
+
+        const settingsSoundBtn = document.getElementById('settings-sound-toggle');
+        const syncMuteUI = (muted) => {
+            this.muteBtn.textContent = muted ? '🔇' : '🔊';
+            settingsSoundBtn.textContent = muted ? 'OFF 🔇' : 'ON 🔊';
+            settingsSoundBtn.classList.toggle('active', !muted);
+        };
+        settingsSoundBtn.addEventListener('click', () => {
+            this.sound.init();
+            syncMuteUI(this.sound.toggleMute());
+        });
+
+        // Mode Selection: Easy / Medium / Hard -> Patang Selection
+        document.getElementById('close-mode-btn').addEventListener('click', () => {
+            this.modeModal.classList.add('hidden');
+        });
+        document.querySelectorAll('.mode-card').forEach(card => {
+            card.addEventListener('click', () => {
+                this.currentLevelIdx = parseInt(card.dataset.mode, 10);
+                this.modeModal.classList.add('hidden');
+                this.pendingStartFromMenu = true;
+                this._renderKiteGrid('All');
+                this.kiteSelectModal.classList.remove('hidden');
+            });
+        });
+
+        // Patang Selection tabs & close
         document.querySelectorAll('.rarity-tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 document.querySelectorAll('.rarity-tab').forEach(t => t.classList.remove('active'));
@@ -132,22 +210,13 @@ class BasantGame {
                 this._renderKiteGrid(tab.dataset.rarity);
             });
         });
-
-        const openKiteSelect = () => {
+        document.getElementById('kites-btn').addEventListener('click', () => {
+            this.pendingStartFromMenu = false;
             this._renderKiteGrid(document.querySelector('.rarity-tab.active')?.dataset.rarity || 'All');
             this.kiteSelectModal.classList.remove('hidden');
-        };
-        document.getElementById('kites-btn').addEventListener('click', openKiteSelect);
-        document.getElementById('open-kites-modal-btn').addEventListener('click', openKiteSelect);
+        });
         document.getElementById('close-kites-btn').addEventListener('click', () => {
             this.kiteSelectModal.classList.add('hidden');
-        });
-
-        document.getElementById('howto-ok-btn').addEventListener('click', () => {
-            this.sound.init();
-            this.sound.resume();
-            this.howToModal.classList.add('hidden');
-            this.startLevel(this.currentLevelIdx);
         });
 
         this.zoomBtn.addEventListener('click', () => {
@@ -157,13 +226,15 @@ class BasantGame {
 
         this.muteBtn.addEventListener('click', () => {
             this.sound.init();
-            const muted = this.sound.toggleMute();
-            this.muteBtn.textContent = muted ? '🔇' : '🔊';
+            syncMuteUI(this.sound.toggleMute());
         });
 
         this.backBtn.addEventListener('click', () => {
-            this.isPlaying = false;
-            this.howToModal.classList.remove('hidden');
+            this._showMainMenu();
+        });
+
+        document.getElementById('result-menu-btn').addEventListener('click', () => {
+            this._showMainMenu();
         });
 
         this.resultBtn.addEventListener('click', () => {
@@ -255,6 +326,7 @@ class BasantGame {
         this.env.setBackdrop(this.matchCount);
         this.matchCount += 1;
         this.crops = 0;
+        this.sessionCoins = 0;
         this.lives = 3;
         this.activePecha = null;
         this.pechaBarWrap.classList.add('hidden');
@@ -290,7 +362,23 @@ class BasantGame {
         this.cropCountEl.textContent = this.crops;
         this.targetCountEl.textContent = `TARGET ${cfg.target}`;
         this.livesCountEl.textContent = '🪁'.repeat(Math.max(0, this.lives));
-        this.levelBadgeEl.textContent = `LVL ${cfg.level}`;
+        this.levelBadgeEl.textContent = cfg.name;
+    }
+
+    _showResultModal(isWin) {
+        const cfg = LEVELS[this.currentLevelIdx];
+        this.isPlaying = false;
+        this.resultCard.classList.remove('win', 'fail');
+        this.resultCard.classList.add(isWin ? 'win' : 'fail');
+        this.resultEmoji.textContent = isWin ? '🏆' : '💔';
+        this.resultTitle.textContent = isWin ? 'LEVEL COMPLETE!' : 'LEVEL FAILED!';
+        this.resultDesc.textContent = isWin
+            ? `Shabash! You cleared ${cfg.name} mode!`
+            : `Dor kat gayi in ${cfg.name} mode. Try again!`;
+        this.statCropsEl.textContent = `${this.crops} / ${cfg.target}`;
+        this.statCoinsEl.textContent = `+${this.sessionCoins} 🪙`;
+        this.resultBtn.textContent = isWin ? 'NEXT MODE ▶' : 'TRY AGAIN ↻';
+        this.resultModal.classList.remove('hidden');
     }
 
     _resize() {
@@ -390,11 +478,7 @@ class BasantGame {
                     this.pechaBarWrap.classList.add('hidden');
 
                     if (this.lives <= 0) {
-                        this.isPlaying = false;
-                        this.resultTitle.textContent = 'DOR KAT GAYI!';
-                        this.resultDesc.textContent = `You cut ${this.crops} kites before running out of kites.`;
-                        this.resultBtn.textContent = 'TRY AGAIN';
-                        this.resultModal.classList.remove('hidden');
+                        this._showResultModal(false);
                     } else {
                         this._showBanner('DOR KAT GAYI! 💔', '#ef4444');
                         setTimeout(() => {
@@ -419,17 +503,15 @@ class BasantGame {
                 if (ai.hitsTaken >= ai.maxHits) {
                     ai.cut();
                     this.crops += 1;
+                    this._addCoins(25);
                     this.sound.playCutSuccess();
                     this._showBoKata();
                     this._updateHUD();
                     setTimeout(() => { this.pechaBarWrap.classList.add('hidden'); }, 500);
 
                     if (this.crops >= LEVELS[this.currentLevelIdx].target) {
-                        this.isPlaying = false;
-                        this.resultTitle.textContent = 'BASANT CHAMPION!';
-                        this.resultDesc.textContent = `You cut ${this.crops} kites and cleared Level ${LEVELS[this.currentLevelIdx].level}!`;
-                        this.resultBtn.textContent = 'NEXT LEVEL';
-                        this.resultModal.classList.remove('hidden');
+                        this._addCoins(LEVELS[this.currentLevelIdx].bonus);
+                        this._showResultModal(true);
                     } else {
                         setTimeout(() => {
                             if (this.isPlaying) {
